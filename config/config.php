@@ -1,6 +1,8 @@
 <?php
 
 if (session_status() === PHP_SESSION_NONE) {
+    // Own cookie name, so this app and the original IT3A app can be open together.
+    session_name('utang_na_loob');
     session_start();
 }
 
@@ -8,6 +10,7 @@ require_once(__DIR__ . '/../functions/activity.php');
 require_once(__DIR__ . '/../functions/auth.php');
 require_once(__DIR__ . '/../functions/redirect.php');
 require_once(__DIR__ . '/../functions/sessions.php');
+require_once(__DIR__ . '/../functions/debts.php');
 
 define('BASE_URL', 'http://localhost/utang-na-loob');
 
