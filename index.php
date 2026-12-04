@@ -2,7 +2,7 @@
 require_once __DIR__ . '/config/config.php';
 
 if (isset($_SESSION['user_id'])) {
-    redirect('/app/' . $_SESSION['user_role'] . '/index.php');
+    redirect(roleHome($_SESSION['user_role']));
 }
 
 $error = '';
@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'success'
             );
 
-            redirect('/app/' . $_SESSION['user_role'] . '/index.php');
+            redirect(roleHome($_SESSION['user_role']));
         } elseif ($result === 'active_session') {
             $error = 'A user is already logged in. Only 1 user session is allowed at a time.';
         } else {

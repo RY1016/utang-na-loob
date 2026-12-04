@@ -60,3 +60,12 @@ function requireRole($role) {
         die('Access Denied');
     }
 }
+
+// Landing page for each role after sign-in.
+function roleHome($role) {
+    if ($role === 'manager') {
+        return '/app/manager/debts.php';
+    }
+
+    return '/app/' . $role . '/index.php';
+}
