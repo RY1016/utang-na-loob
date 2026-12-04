@@ -3,6 +3,28 @@ require_once __DIR__ . '/../../config/config.php';
 
 requireRole('admin');
 
+// Hall of Shame: friends ranked by total unpaid amount.
+$stmt = $pdo->query("
+    SELECT
+        u.user_id,
+        u.user_username,
+        COALESCE((
+            SELECT SUM(GREATEST(d.debt_amount - COALESCE((
+                SELECT SUM(p.payment_amount)
+                FROM payments p
+                WHERE p.debt_id = d.debt_id
+            ), 0), 0))
+            FROM debts d
+            WHERE d.debt_user_id = u.user_id
+              AND d.debt_status <> 'paid'
+        ), 0) AS total_unpaid
+    FROM users u
+    WHERE u.user_role = 'user'
+    GROUP BY u.user_id, u.user_username
+    ORDER BY u.user_username
+");
+$shameList = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
 // Query All Activity Logs
 $stmt = $pdo->query("
     SELECT * 
@@ -24,6 +46,28 @@ $activityLogs = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <p>
         <a href="../auth/signout.php">Sign Out</a>
     </p>
+
+    <h2>Hall of Shame</h2>
+    <table border="1" cellpadding="6" cellspacing="0">
+        <thead>
+            <tr>
+                <th>Friend</th>
+                <th>Total Unpaid</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php if (empty($shameList)): ?>
+                <tr><td colspan="2">No friends found.</td></tr>
+            <?php else: ?>
+                <?php foreach ($shameList as $row): ?>
+                    <tr>
+                        <td><?= htmlspecialchars($row['user_username']) ?></td>
+                        <td><?= number_format((float) $row['total_unpaid'], 2) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </tbody>
+    </table>
 
     <h2>Activity Logs</h2>
     <table border="1" cellpadding="6" cellspacing="0">
