@@ -1,8 +1,46 @@
 <?php
-// app/manager/debts.php
 require_once __DIR__ . '/../../config/config.php';
 
 requireRole('manager');
+
+$section = $_GET['section'] ?? 'debts';
+$action  = $_GET['action'] ?? '';
+
+$managerId    = (int) ($_SESSION['user_id'] ?? 0);
+$managerEmail = $_SESSION['user_email'] ?? $_SESSION['user_username'] ?? '';
+
+// Friends = users with the user role.
+$stmt = $pdo->query("
+    SELECT user_id, user_username
+    FROM users
+    WHERE user_role = 'user'
+    ORDER BY user_username
+");
+$friends = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+if ($section === 'debts' && $action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $userId = (int) ($_POST['debt_user_id'] ?? 0);
+    $amount = (float) ($_POST['debt_amount'] ?? 0);
+    $due    = trim($_POST['debt_due_date'] ?? '');
+    $status = $_POST['debt_status'] ?? 'unpaid';
+
+    if (!in_array($status, ['unpaid', 'paid'], true)) {
+        $status = 'unpaid';
+    }
+
+    if ($userId > 0 && $amount > 0 && $due !== '') {
+        $stmt = $pdo->prepare("
+            INSERT INTO debts (debt_user_id, debt_amount, debt_due_date, debt_status)
+            VALUES (?, ?, ?, ?)
+        ");
+        $stmt->execute([$userId, $amount, $due, $status]);
+
+        logActivity($pdo, $managerId, $managerEmail, 'debt_create', 'success');
+
+        $_SESSION['alert'] = 'Debt saved successfully.';
+        redirect('/app/manager/debts.php?section=debts');
+    }
+}
 
 $stmt = $pdo->query("
     SELECT
@@ -33,34 +71,68 @@ $debts = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </nav>
     <hr>
 
-    <h2>Debts</h2>
-    <table border="1" cellpadding="6" cellspacing="0">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Friend</th>
-                <th>Amount</th>
-                <th>Due Date</th>
-                <th>Overdue</th>
-                <th>Status</th>
-            </tr>
-        </thead>
-        <tbody>
-            <?php if (empty($debts)): ?>
-                <tr><td colspan="6">No debts found.</td></tr>
-            <?php else: ?>
-                <?php foreach ($debts as $d): ?>
-                    <tr>
-                        <td><?= htmlspecialchars($d['debt_id']) ?></td>
-                        <td><?= htmlspecialchars($d['user_username']) ?></td>
-                        <td><?= number_format((float) $d['debt_amount'], 2) ?></td>
-                        <td><?= htmlspecialchars($d['debt_due_date']) ?></td>
-                        <td><?= htmlspecialchars(overdueLabel($d['debt_due_date'], $d['debt_status'])) ?></td>
-                        <td><?= htmlspecialchars($d['debt_status']) ?></td>
-                    </tr>
-                <?php endforeach; ?>
-            <?php endif; ?>
-        </tbody>
-    </table>
+    <?php if ($section === 'debts' && $action === 'create'): ?>
+        <h2>Add New Debt</h2>
+        <form method="POST">
+            <p>
+                <label>Friend:</label><br>
+                <select name="debt_user_id" required>
+                    <option value="">--Select Friend--</option>
+                    <?php foreach ($friends as $friend): ?>
+                        <option value="<?= $friend['user_id'] ?>"><?= htmlspecialchars($friend['user_username']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </p>
+            <p>
+                <label>Amount:</label><br>
+                <input type="number" name="debt_amount" step="0.01" min="0.01" required>
+            </p>
+            <p>
+                <label>Due Date:</label><br>
+                <input type="date" name="debt_due_date" required>
+            </p>
+            <p>
+                <label>Status:</label><br>
+                <select name="debt_status">
+                    <option value="unpaid">unpaid</option>
+                    <option value="paid">paid</option>
+                </select>
+            </p>
+            <button type="submit">Save</button>
+            <a href="debts.php?section=debts">Cancel</a>
+        </form>
+
+    <?php else: ?>
+        <h2>Debts</h2>
+        <p><a href="debts.php?section=debts&action=create">Add New Debt</a></p>
+        <table border="1" cellpadding="6" cellspacing="0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Friend</th>
+                    <th>Amount</th>
+                    <th>Due Date</th>
+                    <th>Overdue</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($debts)): ?>
+                    <tr><td colspan="6">No debts found.</td></tr>
+                <?php else: ?>
+                    <?php foreach ($debts as $d): ?>
+                        <tr>
+                            <td><?= htmlspecialchars($d['debt_id']) ?></td>
+                            <td><?= htmlspecialchars($d['user_username']) ?></td>
+                            <td><?= number_format((float) $d['debt_amount'], 2) ?></td>
+                            <td><?= htmlspecialchars($d['debt_due_date']) ?></td>
+                            <td><?= htmlspecialchars(overdueLabel($d['debt_due_date'], $d['debt_status'])) ?></td>
+                            <td><?= htmlspecialchars($d['debt_status']) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    <?php endif; ?>
 </body>
 </html>
