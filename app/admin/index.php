@@ -17,7 +17,13 @@ $stmt = $pdo->query("
             FROM debts d
             WHERE d.debt_user_id = u.user_id
               AND d.debt_status <> 'paid'
-        ), 0) AS total_unpaid
+        ), 0) AS total_unpaid,
+        (
+            SELECT MIN(d.debt_due_date)
+            FROM debts d
+            WHERE d.debt_user_id = u.user_id
+              AND d.debt_status <> 'paid'
+        ) AS oldest_due
     FROM users u
     WHERE u.user_role = 'user'
     GROUP BY u.user_id, u.user_username
@@ -53,16 +59,18 @@ $activityLogs = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <tr>
                 <th>Friend</th>
                 <th>Total Unpaid</th>
+                <th>Days Overdue</th>
             </tr>
         </thead>
         <tbody>
             <?php if (empty($shameList)): ?>
-                <tr><td colspan="2">No friends found.</td></tr>
+                <tr><td colspan="3">No friends found.</td></tr>
             <?php else: ?>
                 <?php foreach ($shameList as $row): ?>
                     <tr>
                         <td><?= htmlspecialchars($row['user_username']) ?></td>
                         <td><?= number_format((float) $row['total_unpaid'], 2) ?></td>
+                        <td><?= htmlspecialchars(overdueLabel($row['oldest_due'], 'unpaid')) ?></td>
                     </tr>
                 <?php endforeach; ?>
             <?php endif; ?>
