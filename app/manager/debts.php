@@ -80,6 +80,20 @@ if ($section === 'debts' && $action === 'update') {
     }
 }
 
+if ($section === 'debts' && $action === 'delete') {
+    $debtId = (int) ($_GET['id'] ?? 0);
+
+    if ($debtId > 0) {
+        $stmt = $pdo->prepare("DELETE FROM debts WHERE debt_id = ?");
+        $stmt->execute([$debtId]);
+
+        logActivity($pdo, $managerId, $managerEmail, 'debt_delete', 'success');
+        $_SESSION['alert'] = 'Debt deleted successfully.';
+    }
+
+    redirect('/app/manager/debts.php?section=debts');
+}
+
 $stmt = $pdo->query("
     SELECT
         d.debt_id,
@@ -169,6 +183,8 @@ $debts = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <td><?= htmlspecialchars($d['debt_status']) ?></td>
                             <td>
                                 <a href="debts.php?section=debts&action=update&id=<?= $d['debt_id'] ?>">Edit</a>
+                                |
+                                <a href="debts.php?section=debts&action=delete&id=<?= $d['debt_id'] ?>" onclick="return confirm('Are you sure you want to delete this debt?');">Delete</a>
                             </td>
                         </tr>
                     <?php endforeach; ?>
