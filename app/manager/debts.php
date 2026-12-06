@@ -42,6 +42,44 @@ if ($section === 'debts' && $action === 'create' && $_SERVER['REQUEST_METHOD'] =
     }
 }
 
+$debt = null;
+
+if ($section === 'debts' && $action === 'update') {
+    $debtId = (int) ($_GET['id'] ?? 0);
+
+    $stmt = $pdo->prepare("SELECT * FROM debts WHERE debt_id = ?");
+    $stmt->execute([$debtId]);
+    $debt = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $debt) {
+        $userId = (int) ($_POST['debt_user_id'] ?? 0);
+        $amount = (float) ($_POST['debt_amount'] ?? 0);
+        $due    = trim($_POST['debt_due_date'] ?? '');
+        $status = $_POST['debt_status'] ?? 'unpaid';
+
+        if (!in_array($status, ['unpaid', 'paid'], true)) {
+            $status = 'unpaid';
+        }
+
+        if ($userId > 0 && $amount > 0 && $due !== '') {
+            $stmt = $pdo->prepare("
+                UPDATE debts
+                SET debt_user_id = ?,
+                    debt_amount = ?,
+                    debt_due_date = ?,
+                    debt_status = ?
+                WHERE debt_id = ?
+            ");
+            $stmt->execute([$userId, $amount, $due, $status, $debtId]);
+
+            logActivity($pdo, $managerId, $managerEmail, 'debt_update', 'success');
+
+            $_SESSION['alert'] = 'Debt updated successfully.';
+            redirect('/app/manager/debts.php?section=debts');
+        }
+    }
+}
+
 $stmt = $pdo->query("
     SELECT
         d.debt_id,
@@ -71,34 +109,34 @@ $debts = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </nav>
     <hr>
 
-    <?php if ($section === 'debts' && $action === 'create'): ?>
-        <h2>Add New Debt</h2>
+    <?php if ($section === 'debts' && ($action === 'create' || $action === 'update')): ?>
+        <h2><?= $action === 'update' ? 'Update Debt' : 'Add New Debt' ?></h2>
         <form method="POST">
             <p>
                 <label>Friend:</label><br>
                 <select name="debt_user_id" required>
                     <option value="">--Select Friend--</option>
                     <?php foreach ($friends as $friend): ?>
-                        <option value="<?= $friend['user_id'] ?>"><?= htmlspecialchars($friend['user_username']) ?></option>
+                        <option value="<?= $friend['user_id'] ?>" <?= ($debt && (int) $debt['debt_user_id'] === (int) $friend['user_id']) ? 'selected' : '' ?>><?= htmlspecialchars($friend['user_username']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </p>
             <p>
                 <label>Amount:</label><br>
-                <input type="number" name="debt_amount" step="0.01" min="0.01" required>
+                <input type="number" name="debt_amount" step="0.01" min="0.01" value="<?= $debt ? htmlspecialchars($debt['debt_amount']) : '' ?>" required>
             </p>
             <p>
                 <label>Due Date:</label><br>
-                <input type="date" name="debt_due_date" required>
+                <input type="date" name="debt_due_date" value="<?= $debt ? htmlspecialchars($debt['debt_due_date']) : '' ?>" required>
             </p>
             <p>
                 <label>Status:</label><br>
                 <select name="debt_status">
-                    <option value="unpaid">unpaid</option>
-                    <option value="paid">paid</option>
+                    <option value="unpaid" <?= ($debt && $debt['debt_status'] === 'unpaid') ? 'selected' : '' ?>>unpaid</option>
+                    <option value="paid" <?= ($debt && $debt['debt_status'] === 'paid') ? 'selected' : '' ?>>paid</option>
                 </select>
             </p>
-            <button type="submit">Save</button>
+            <button type="submit"><?= $action === 'update' ? 'Update' : 'Save' ?></button>
             <a href="debts.php?section=debts">Cancel</a>
         </form>
 
@@ -114,11 +152,12 @@ $debts = $stmt->fetchAll(PDO::FETCH_ASSOC);
                     <th>Due Date</th>
                     <th>Overdue</th>
                     <th>Status</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($debts)): ?>
-                    <tr><td colspan="6">No debts found.</td></tr>
+                    <tr><td colspan="7">No debts found.</td></tr>
                 <?php else: ?>
                     <?php foreach ($debts as $d): ?>
                         <tr>
@@ -128,6 +167,9 @@ $debts = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <td><?= htmlspecialchars($d['debt_due_date']) ?></td>
                             <td><?= htmlspecialchars(overdueLabel($d['debt_due_date'], $d['debt_status'])) ?></td>
                             <td><?= htmlspecialchars($d['debt_status']) ?></td>
+                            <td>
+                                <a href="debts.php?section=debts&action=update&id=<?= $d['debt_id'] ?>">Edit</a>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
