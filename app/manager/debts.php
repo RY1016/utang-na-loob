@@ -94,6 +94,28 @@ if ($section === 'debts' && $action === 'delete') {
     redirect('/app/manager/debts.php?section=debts');
 }
 
+if ($section === 'payments' && $action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $debtId = (int) ($_POST['debt_id'] ?? 0);
+    $amount = (float) ($_POST['payment_amount'] ?? 0);
+
+    $stmt = $pdo->prepare("SELECT * FROM debts WHERE debt_id = ?");
+    $stmt->execute([$debtId]);
+    $paymentDebt = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($paymentDebt && $amount > 0) {
+        $stmt = $pdo->prepare("
+            INSERT INTO payments (debt_id, payment_amount)
+            VALUES (?, ?)
+        ");
+        $stmt->execute([$debtId, $amount]);
+
+        logActivity($pdo, $managerId, $managerEmail, 'payment_create', 'success');
+
+        $_SESSION['alert'] = 'Payment recorded successfully.';
+        redirect('/app/manager/debts.php?section=payments&id=' . $debtId);
+    }
+}
+
 $stmt = $pdo->query("
     SELECT
         d.debt_id,
@@ -106,6 +128,30 @@ $stmt = $pdo->query("
     ORDER BY d.debt_due_date ASC, d.debt_id DESC
 ");
 $debts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$payments = [];
+
+if ($section === 'payments') {
+    $debtId = (int) ($_GET['id'] ?? 0);
+
+    $stmt = $pdo->prepare("
+        SELECT d.*, u.user_username
+        FROM debts d
+        INNER JOIN users u ON u.user_id = d.debt_user_id
+        WHERE d.debt_id = ?
+    ");
+    $stmt->execute([$debtId]);
+    $debt = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    $stmt = $pdo->prepare("
+        SELECT *
+        FROM payments
+        WHERE debt_id = ?
+        ORDER BY payment_date DESC, payment_id DESC
+    ");
+    $stmt->execute([$debtId]);
+    $payments = $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -154,7 +200,7 @@ $debts = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <a href="debts.php?section=debts">Cancel</a>
         </form>
 
-    <?php else: ?>
+    <?php elseif ($section === 'debts'): ?>
         <h2>Debts</h2>
         <p><a href="debts.php?section=debts&action=create">Add New Debt</a></p>
         <table border="1" cellpadding="6" cellspacing="0">
@@ -182,6 +228,8 @@ $debts = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             <td><?= htmlspecialchars(overdueLabel($d['debt_due_date'], $d['debt_status'])) ?></td>
                             <td><?= htmlspecialchars($d['debt_status']) ?></td>
                             <td>
+                                <a href="debts.php?section=payments&id=<?= $d['debt_id'] ?>">Pay</a>
+                                |
                                 <a href="debts.php?section=debts&action=update&id=<?= $d['debt_id'] ?>">Edit</a>
                                 |
                                 <a href="debts.php?section=debts&action=delete&id=<?= $d['debt_id'] ?>" onclick="return confirm('Are you sure you want to delete this debt?');">Delete</a>
@@ -191,6 +239,30 @@ $debts = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <?php endif; ?>
             </tbody>
         </table>
+    <?php endif; ?>
+
+    <?php if ($section === 'payments'): ?>
+        <h2>Record Payment</h2>
+        <?php if ($debt): ?>
+            <p>
+                Debt #<?= htmlspecialchars($debt['debt_id']) ?>
+                for <strong><?= htmlspecialchars($debt['user_username']) ?></strong>
+                — <?= number_format((float) $debt['debt_amount'], 2) ?>
+                due <?= htmlspecialchars($debt['debt_due_date']) ?>
+                (<?= htmlspecialchars(overdueLabel($debt['debt_due_date'], $debt['debt_status'])) ?>)
+            </p>
+            <form method="POST" action="debts.php?section=payments&action=create&id=<?= (int) $debt['debt_id'] ?>">
+                <input type="hidden" name="debt_id" value="<?= (int) $debt['debt_id'] ?>">
+                <p>
+                    <label>Payment Amount:</label><br>
+                    <input type="number" name="payment_amount" step="0.01" min="0.01" required>
+                </p>
+                <button type="submit">Record Payment</button>
+                <a href="debts.php?section=debts">Cancel</a>
+            </form>
+        <?php else: ?>
+            <p>Debt not found.</p>
+        <?php endif; ?>
     <?php endif; ?>
 </body>
 </html>
