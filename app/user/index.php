@@ -11,6 +11,20 @@ $stmt = $pdo->prepare("
 ");
 $stmt->execute([$_SESSION['user_id']]);
 $myDebts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$stmt = $pdo->prepare("
+    SELECT
+        p.payment_id,
+        p.payment_amount,
+        p.payment_date,
+        d.debt_id
+    FROM payments p
+    INNER JOIN debts d ON d.debt_id = p.debt_id
+    WHERE d.debt_user_id = ?
+    ORDER BY p.payment_date DESC, p.payment_id DESC
+");
+$stmt->execute([$_SESSION['user_id']]);
+$myPayments = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -45,6 +59,30 @@ $myDebts = $stmt->fetchAll(PDO::FETCH_ASSOC);
                         <td><?= htmlspecialchars($debt['debt_due_date']) ?></td>
                         <td><?= htmlspecialchars($debt['debt_status']) ?></td>
                         <td><?= htmlspecialchars(overdueLabel($debt['debt_due_date'], $debt['debt_status'])) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </tbody>
+    </table>
+
+    <h2>My Payments</h2>
+    <table border="1" cellpadding="6" cellspacing="0">
+        <thead>
+            <tr>
+                <th>Debt ID</th>
+                <th>Amount Paid</th>
+                <th>Payment Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php if (empty($myPayments)): ?>
+                <tr><td colspan="3">No payments yet.</td></tr>
+            <?php else: ?>
+                <?php foreach ($myPayments as $payment): ?>
+                    <tr>
+                        <td><?= htmlspecialchars($payment['debt_id']) ?></td>
+                        <td><?= number_format((float) $payment['payment_amount'], 2) ?></td>
+                        <td><?= htmlspecialchars($payment['payment_date']) ?></td>
                     </tr>
                 <?php endforeach; ?>
             <?php endif; ?>
