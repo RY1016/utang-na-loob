@@ -260,6 +260,39 @@ if ($section === 'payments') {
                 <button type="submit">Record Payment</button>
                 <a href="debts.php?section=debts">Cancel</a>
             </form>
+            <?php
+            $paidTotal = 0;
+
+            foreach ($payments as $payment) {
+                $paidTotal += (float) $payment['payment_amount'];
+            }
+            ?>
+            <p>
+                Paid so far: <strong><?= number_format($paidTotal, 2) ?></strong> |
+                Remaining: <strong><?= number_format(max((float) $debt['debt_amount'] - $paidTotal, 0), 2) ?></strong>
+            </p>
+            <table border="1" cellpadding="6" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>Payment ID</th>
+                        <th>Amount</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($payments)): ?>
+                        <tr><td colspan="3">No payments yet.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($payments as $payment): ?>
+                            <tr>
+                                <td><?= htmlspecialchars($payment['payment_id']) ?></td>
+                                <td><?= number_format((float) $payment['payment_amount'], 2) ?></td>
+                                <td><?= htmlspecialchars($payment['payment_date']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
         <?php else: ?>
             <p>Debt not found.</p>
         <?php endif; ?>
