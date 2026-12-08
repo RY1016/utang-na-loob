@@ -4,10 +4,16 @@ require_once __DIR__ . '/../../config/config.php';
 requireRole('user');
 
 $stmt = $pdo->prepare("
-    SELECT *
-    FROM debts
-    WHERE debt_user_id = ?
-    ORDER BY debt_due_date ASC, debt_id DESC
+    SELECT
+        d.*,
+        COALESCE((
+            SELECT SUM(p.payment_amount)
+            FROM payments p
+            WHERE p.debt_id = d.debt_id
+        ), 0) AS paid_total
+    FROM debts d
+    WHERE d.debt_user_id = ?
+    ORDER BY d.debt_due_date ASC, d.debt_id DESC
 ");
 $stmt->execute([$_SESSION['user_id']]);
 $myDebts = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -43,6 +49,7 @@ $myPayments = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <tr>
                 <th>ID</th>
                 <th>Amount</th>
+                <th>Paid</th>
                 <th>Due Date</th>
                 <th>Status</th>
                 <th>Overdue</th>
@@ -50,12 +57,13 @@ $myPayments = $stmt->fetchAll(PDO::FETCH_ASSOC);
         </thead>
         <tbody>
             <?php if (empty($myDebts)): ?>
-                <tr><td colspan="5">No debts yet.</td></tr>
+                <tr><td colspan="6">No debts yet.</td></tr>
             <?php else: ?>
                 <?php foreach ($myDebts as $debt): ?>
                     <tr>
                         <td><?= htmlspecialchars($debt['debt_id']) ?></td>
                         <td><?= number_format((float) $debt['debt_amount'], 2) ?></td>
+                        <td><?= number_format((float) $debt['paid_total'], 2) ?></td>
                         <td><?= htmlspecialchars($debt['debt_due_date']) ?></td>
                         <td><?= htmlspecialchars($debt['debt_status']) ?></td>
                         <td><?= htmlspecialchars(overdueLabel($debt['debt_due_date'], $debt['debt_status'])) ?></td>
