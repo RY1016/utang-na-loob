@@ -28,7 +28,7 @@ $stmt = $pdo->query("
     WHERE u.user_role = 'user'
     GROUP BY u.user_id, u.user_username
     HAVING total_unpaid > 0
-    ORDER BY u.user_username
+    ORDER BY total_unpaid DESC, oldest_due ASC
 ");
 $shameList = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
