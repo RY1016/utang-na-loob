@@ -94,6 +94,20 @@ if ($section === 'debts' && $action === 'delete') {
     redirect('/app/manager/debts.php?section=debts');
 }
 
+if ($section === 'debts' && $action === 'paid') {
+    $debtId = (int) ($_GET['id'] ?? 0);
+
+    if ($debtId > 0) {
+        $stmt = $pdo->prepare("UPDATE debts SET debt_status = 'paid' WHERE debt_id = ?");
+        $stmt->execute([$debtId]);
+
+        logActivity($pdo, $managerId, $managerEmail, 'debt_mark_paid', 'success');
+        $_SESSION['alert'] = 'Debt marked as paid.';
+    }
+
+    redirect('/app/manager/debts.php?section=debts');
+}
+
 if ($section === 'payments' && $action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $debtId = (int) ($_POST['debt_id'] ?? 0);
     $amount = (float) ($_POST['payment_amount'] ?? 0);
@@ -108,6 +122,18 @@ if ($section === 'payments' && $action === 'create' && $_SERVER['REQUEST_METHOD'
             VALUES (?, ?)
         ");
         $stmt->execute([$debtId, $amount]);
+
+        $stmt = $pdo->prepare("
+            SELECT COALESCE(SUM(payment_amount), 0)
+            FROM payments
+            WHERE debt_id = ?
+        ");
+        $stmt->execute([$debtId]);
+
+        if ((float) $stmt->fetchColumn() >= (float) $paymentDebt['debt_amount']) {
+            $stmt = $pdo->prepare("UPDATE debts SET debt_status = 'paid' WHERE debt_id = ?");
+            $stmt->execute([$debtId]);
+        }
 
         logActivity($pdo, $managerId, $managerEmail, 'payment_create', 'success');
 
@@ -233,6 +259,8 @@ if ($section === 'payments') {
                                 <a href="debts.php?section=debts&action=update&id=<?= $d['debt_id'] ?>">Edit</a>
                                 |
                                 <a href="debts.php?section=debts&action=delete&id=<?= $d['debt_id'] ?>" onclick="return confirm('Are you sure you want to delete this debt?');">Delete</a>
+                                |
+                                <a href="debts.php?section=debts&action=paid&id=<?= $d['debt_id'] ?>">Mark Paid</a>
                             </td>
                         </tr>
                     <?php endforeach; ?>
