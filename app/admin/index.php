@@ -33,12 +33,32 @@ $stmt = $pdo->query("
 $shameList = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Query All Activity Logs
-$stmt = $pdo->query("
-    SELECT * 
-    FROM activity_logs
-    ORDER BY activity_log_created_at DESC
-");
+$filterAction = $_GET['action'] ?? '';
+$filterStatus = $_GET['status'] ?? '';
 
+$where  = [];
+$params = [];
+
+if ($filterAction !== '') {
+    $where[]  = 'activity_log_action = ?';
+    $params[] = $filterAction;
+}
+
+if ($filterStatus !== '') {
+    $where[]  = 'activity_log_status = ?';
+    $params[] = $filterStatus;
+}
+
+$sql = "SELECT * FROM activity_logs";
+
+if (!empty($where)) {
+    $sql .= ' WHERE ' . implode(' AND ', $where);
+}
+
+$sql .= ' ORDER BY activity_log_created_at DESC';
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
 $activityLogs = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html>
