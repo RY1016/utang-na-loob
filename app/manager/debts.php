@@ -18,6 +18,16 @@ $stmt = $pdo->query("
 ");
 $friends = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+$filterStatus = $_GET['status'] ?? '';
+
+$where  = [];
+$params = [];
+
+if ($filterStatus !== '') {
+    $where[]  = 'd.debt_status = ?';
+    $params[] = $filterStatus;
+}
+
 if ($section === 'debts' && $action === 'create' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $userId = (int) ($_POST['debt_user_id'] ?? 0);
     $amount = (float) ($_POST['debt_amount'] ?? 0);
@@ -142,7 +152,7 @@ if ($section === 'payments' && $action === 'create' && $_SERVER['REQUEST_METHOD'
     }
 }
 
-$stmt = $pdo->query("
+$sql = "
     SELECT
         d.debt_id,
         d.debt_amount,
@@ -151,8 +161,16 @@ $stmt = $pdo->query("
         u.user_username
     FROM debts d
     INNER JOIN users u ON u.user_id = d.debt_user_id
-    ORDER BY d.debt_due_date ASC, d.debt_id DESC
-");
+";
+
+if (!empty($where)) {
+    $sql .= ' WHERE ' . implode(' AND ', $where);
+}
+
+$sql .= ' ORDER BY d.debt_due_date ASC, d.debt_id DESC';
+
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
 $debts = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 $payments = [];
@@ -228,6 +246,19 @@ if ($section === 'payments') {
 
     <?php elseif ($section === 'debts'): ?>
         <h2>Debts</h2>
+        <form method="GET" action="debts.php">
+            <input type="hidden" name="section" value="debts">
+            <p>
+                <label>Status:</label><br>
+                <select name="status">
+                    <option value="">All statuses</option>
+                    <option value="unpaid" <?= $filterStatus === 'unpaid' ? 'selected' : '' ?>>unpaid</option>
+                    <option value="paid" <?= $filterStatus === 'paid' ? 'selected' : '' ?>>paid</option>
+                </select>
+            </p>
+            <button type="submit">Filter</button>
+            <a href="debts.php?section=debts">Clear</a>
+        </form>
         <p><a href="debts.php?section=debts&action=create">Add New Debt</a></p>
         <table border="1" cellpadding="6" cellspacing="0">
             <thead>
