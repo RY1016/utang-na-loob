@@ -60,6 +60,12 @@ $sql .= ' ORDER BY activity_log_created_at DESC';
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $activityLogs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$actionOptions = $pdo->query("
+    SELECT DISTINCT activity_log_action
+    FROM activity_logs
+    ORDER BY activity_log_action
+")->fetchAll(PDO::FETCH_COLUMN);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -99,6 +105,27 @@ $activityLogs = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </table>
 
     <h2>Activity Logs</h2>
+    <form method="GET" action="index.php">
+        <p>
+            <label>Action:</label><br>
+            <select name="action">
+                <option value="">All actions</option>
+                <?php foreach ($actionOptions as $option): ?>
+                    <option value="<?= htmlspecialchars($option) ?>"><?= htmlspecialchars($option) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </p>
+        <p>
+            <label>Status:</label><br>
+            <select name="status">
+                <option value="">All statuses</option>
+                <option value="success">success</option>
+                <option value="failure">failure</option>
+            </select>
+        </p>
+        <button type="submit">Filter</button>
+        <a href="index.php">Clear</a>
+    </form>
     <table border="1" cellpadding="6" cellspacing="0">
         <thead>
             <tr>
