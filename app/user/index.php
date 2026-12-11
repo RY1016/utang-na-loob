@@ -50,6 +50,7 @@ $myPayments = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <th>ID</th>
                 <th>Amount</th>
                 <th>Paid</th>
+                <th>Remaining</th>
                 <th>Due Date</th>
                 <th>Status</th>
                 <th>Overdue</th>
@@ -57,13 +58,14 @@ $myPayments = $stmt->fetchAll(PDO::FETCH_ASSOC);
         </thead>
         <tbody>
             <?php if (empty($myDebts)): ?>
-                <tr><td colspan="6">No debts yet.</td></tr>
+                <tr><td colspan="7">No debts yet.</td></tr>
             <?php else: ?>
                 <?php foreach ($myDebts as $debt): ?>
                     <tr>
                         <td><?= htmlspecialchars($debt['debt_id']) ?></td>
                         <td><?= number_format((float) $debt['debt_amount'], 2) ?></td>
                         <td><?= number_format((float) $debt['paid_total'], 2) ?></td>
+                        <td><?= number_format(max((float) $debt['debt_amount'] - (float) $debt['paid_total'], 0), 2) ?></td>
                         <td><?= htmlspecialchars($debt['debt_due_date']) ?></td>
                         <td><?= htmlspecialchars($debt['debt_status']) ?></td>
                         <td><?= htmlspecialchars(overdueLabel($debt['debt_due_date'], $debt['debt_status'])) ?></td>
