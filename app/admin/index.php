@@ -111,7 +111,7 @@ $actionOptions = $pdo->query("
             <select name="action">
                 <option value="">All actions</option>
                 <?php foreach ($actionOptions as $option): ?>
-                    <option value="<?= htmlspecialchars($option) ?>"><?= htmlspecialchars($option) ?></option>
+                    <option value="<?= htmlspecialchars($option) ?>" <?= $filterAction === $option ? 'selected' : '' ?>><?= htmlspecialchars($option) ?></option>
                 <?php endforeach; ?>
             </select>
         </p>
@@ -119,8 +119,8 @@ $actionOptions = $pdo->query("
             <label>Status:</label><br>
             <select name="status">
                 <option value="">All statuses</option>
-                <option value="success">success</option>
-                <option value="failure">failure</option>
+                <option value="success" <?= $filterStatus === 'success' ? 'selected' : '' ?>>success</option>
+                <option value="failure" <?= $filterStatus === 'failure' ? 'selected' : '' ?>>failure</option>
             </select>
         </p>
         <button type="submit">Filter</button>
@@ -142,7 +142,7 @@ $actionOptions = $pdo->query("
         <tbody>        
             <?php if (empty($activityLogs)): ?>
                 <tr>
-                    <td colspan="8" style="text-align: center;">No activity logs found.</td>
+                    <td colspan="8">No activity logs match this filter.</td>
                 </tr>
             <?php else: ?>
                 <?php foreach ($activityLogs as $activity): ?>
