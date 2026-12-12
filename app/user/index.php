@@ -18,6 +18,14 @@ $stmt = $pdo->prepare("
 $stmt->execute([$_SESSION['user_id']]);
 $myDebts = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+$myBalance = 0;
+
+foreach ($myDebts as $debt) {
+    if ($debt['debt_status'] !== 'paid') {
+        $myBalance += max((float) $debt['debt_amount'] - (float) $debt['paid_total'], 0);
+    }
+}
+
 $stmt = $pdo->prepare("
     SELECT
         p.payment_id,
@@ -44,6 +52,7 @@ $myPayments = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <hr>
 
     <h2>My Debts</h2>
+    <p>Total balance: <strong><?= number_format($myBalance, 2) ?></strong></p>
     <table border="1" cellpadding="6" cellspacing="0">
         <thead>
             <tr>
